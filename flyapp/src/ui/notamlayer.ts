@@ -23,6 +23,10 @@ let layer: L.LayerGroup;
 let map: L.Map;
 let popupOpts: L.PopupOptions;
 
+/** FIR-er (ikke flyplasser) i A-feltet. */
+const FIRS = new Set(['ENOR', 'ENOB', 'EGPX', 'EGTT', 'EKDK', 'ESAA', 'BIRD']);
+const isAerodrome = (loc: string) => /^(EN|EG|EK|ES|BI)[A-Z]{2}$/.test(loc) && !FIRS.has(loc);
+
 export function notamData(): NotamData | null {
   return data;
 }
@@ -37,7 +41,7 @@ export function relevantNotams(now = new Date()): Notam[] {
 
 /** Relevante NOTAM som ikke kan plasseres i kartet (store områder uten avgrensning). */
 export function unplacedNotams(): Notam[] {
-  return relevantNotams().filter((n) => !notamShapes(n).length && n.qLat === undefined && !(n.locs.length === 1 && /^EN[A-Z]{2}$/.test(n.locs[0]) && !['ENOR', 'ENOB'].includes(n.locs[0])));
+  return relevantNotams().filter((n) => !notamShapes(n).length && n.qLat === undefined && !(n.locs.length === 1 && isAerodrome(n.locs[0])));
 }
 
 /** Relevante NOTAM for én flyplass (A-feltet). */
@@ -74,7 +78,7 @@ export function renderNotams(): void {
     const kind = notamKind(n);
     const shapes = notamShapes(n);
     const upcoming = notamStatus(n, now) === 'upcoming';
-    const ad = n.locs.length === 1 && /^EN[A-Z]{2}$/.test(n.locs[0]) && n.locs[0] !== 'ENOR' && n.locs[0] !== 'ENOB' ? n.locs[0] : null;
+    const ad = n.locs.length === 1 && isAerodrome(n.locs[0]) ? n.locs[0] : null;
     // Flyplass-NOTAM uten egen geometri (bane stengt, ATIS u/s …) samles i et merke ved flyplassen.
     if (ad && (n.geoms.length === 0 || /^\s*A\s*$/.test(n.scope))) {
       byAd.set(ad, [...(byAd.get(ad) ?? []), n]);

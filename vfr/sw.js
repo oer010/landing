@@ -1,11 +1,11 @@
 // Service worker: appen og flyplassdata virker offline, og kartfliser du har
 // sett, caches slik at de også er tilgjengelige uten dekning i lufta.
-const APP_CACHE = 'vfr-app-aip-2026-11-26-7';
+const APP_CACHE = 'vfr-app-v39';
 const TILE_CACHE = 'vfr-tiles-v1';
 const OFFLINE_CACHE = 'vfr-offline-v1';
 const MAX_TILES = 6000;
 // Fylles inn ved bygging (vite.config.ts): alle JS/CSS-filer i appen.
-self.__ASSETS = ["./assets/index-nlGib-89.js","./assets/esm-BYSaSXo5.js","./assets/esm-CB9Vlg7d.js","./assets/esm-CSDuchsQ.js","./assets/esm-D-BZ4_ON.js","./assets/web-C83tNqbs.js","./assets/web-CEOro5va.js","./assets/web-Cvz6hgz7.js","./assets/web-o1i2z4l7.js","./assets/index-B9LDYSrm.css"];
+self.__ASSETS = ["./assets/index-BF89TEss.js","./assets/esm-BM2_Z13g.js","./assets/esm-BMiBaOGA.js","./assets/esm-DFkj81rk.js","./assets/esm-dxfDxd_s.js","./assets/web-CK7XCW21.js","./assets/web-D7bDjB1X.js","./assets/web-Djr24Eyh.js","./assets/web-rbs95Id_.js","./assets/index-C_ju30pZ.css"];
 
 self.addEventListener('install', (e) => {
   e.waitUntil(

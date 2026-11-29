@@ -34,15 +34,56 @@ const POPUP_OPTS: L.PopupOptions & { maxHeight?: number } = {
   className: 'info-popup',
 };
 
+const FALLBACK_URL = 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png';
+
+/** Kartverket-fliser, med OpenTopoMap under der Kartverket-flisen er (delvis) gjennomsiktig. */
+const KvWithFallback = L.GridLayer.extend({
+  createTile(this: L.GridLayer, coords: L.Coords, done: L.DoneCallback): HTMLElement {
+    const tile = document.createElement('div');
+    tile.className = 'kv-tile';
+    const url = (tpl: string) =>
+      tpl.replace('{z}', String(coords.z)).replace('{x}', String(coords.x)).replace('{y}', String(coords.y)).replace('{s}', 'abc'[(coords.x + coords.y) % 3]);
+    const under = document.createElement('img');
+    const kv = document.createElement('img');
+    for (const im of [under, kv]) {
+      im.alt = '';
+      im.setAttribute('role', 'presentation');
+      im.draggable = false;
+    }
+    under.style.visibility = 'hidden';
+    const useFallback = () => {
+      under.onload = () => ((under.style.visibility = 'visible'), done(undefined, tile));
+      under.onerror = () => done(undefined, tile);
+      under.src = url(FALLBACK_URL);
+    };
+    kv.crossOrigin = 'anonymous';
+    kv.onload = () => {
+      // Sjekk et rutenett av punkter: er noe gjennomsiktig, trengs reservekartet under.
+      try {
+        const c = document.createElement('canvas');
+        c.width = c.height = 16;
+        const ctx = c.getContext('2d', { willReadFrequently: true })!;
+        ctx.drawImage(kv, 0, 0, 16, 16);
+        const a = ctx.getImageData(0, 0, 16, 16).data;
+        let transparent = false;
+        for (let i = 3; i < a.length; i += 4) if (a[i] < 250) { transparent = true; break; }
+        if (transparent) return useFallback();
+      } catch {
+        /* kan ikke lese pikslene: vis bare Kartverket */
+      }
+      done(undefined, tile);
+    };
+    kv.onerror = useFallback;
+    kv.src = url(KV_URL);
+    tile.append(under, kv);
+    return tile;
+  },
+}) as unknown as new (o: L.GridLayerOptions) => L.GridLayer;
+
 const BASE_LAYERS = {
-  kv: () =>
-    L.tileLayer(KV_URL, {
-      maxZoom: 17,
-      maxNativeZoom: 17,
-      // CORS-forespørsler, så lagrede fliser ikke blir «opaque» (de teller mye mer i lagringskvoten).
-      crossOrigin: true,
-      attribution: 'Kart: © <a href="https://www.kartverket.no/">Kartverket</a> (CC BY 4.0)',
-    }),
+  // Kartverket i Norge; der Kartverket ikke har data (utlandet, f.eks. Shetland) er flisene
+  // gjennomsiktige – da fylles de med OpenTopoMap under.
+  kv: () => new KvWithFallback({ maxZoom: 17, maxNativeZoom: 17, attribution: 'Kart: © <a href="https://www.kartverket.no/">Kartverket</a> (CC BY 4.0) · utenfor Norge © OpenTopoMap (CC-BY-SA), OpenStreetMap-bidragsytere' }),
   topo: () =>
     L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
       maxZoom: 17,
@@ -56,7 +97,7 @@ const BASE_LAYERS = {
     }),
 };
 
-let baseLayer: L.TileLayer | null = null;
+let baseLayer: L.GridLayer | null = null;
 const airspaceLayer = L.layerGroup();
 const vfrPointLayer = L.layerGroup();
 const vfrRouteLayer = L.layerGroup();

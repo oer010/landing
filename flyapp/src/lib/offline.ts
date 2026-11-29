@@ -13,6 +13,10 @@ export interface TileRef {
 }
 
 export const tileUrl = (t: TileRef) => KV_URL.replace('{z}', String(t.z)).replace('{x}', String(t.x)).replace('{y}', String(t.y));
+/** Reservekart der Kartverket ikke har data (samme subdomene-valg som kartlaget i appen). */
+export const fallbackUrl = (t: TileRef) => `https://${'abc'[(t.x + t.y) % 3]}.tile.opentopomap.org/${t.z}/${t.x}/${t.y}.png`;
+/** Kartverket svarer med en helt gjennomsiktig flis (~850 byte) utenfor Norge. */
+const BLANK_MAX_BYTES = 1200;
 
 export function lonToX(lon: number, z: number): number {
   return Math.floor(((lon + 180) / 360) * 2 ** z);
@@ -68,6 +72,7 @@ export const AREAS: Record<string, { label: string; box: BBox; zMax: number }> =
   sor: { label: 'Sør-Norge', box: [57.8, 4.4, 64.6, 13.2], zMax: 10 },
   midt: { label: 'Trøndelag og Nordland sør', box: [62.5, 7.5, 67.5, 15.5], zMax: 10 },
   nord: { label: 'Nord-Norge', box: [66.5, 11.5, 71.3, 31.2], zMax: 9 },
+  shetland: { label: 'Shetland og Orknøy', box: [58.6, -3.6, 61.0, 0.2], zMax: 10 },
 };
 
 export interface DownloadProgress {
@@ -90,13 +95,24 @@ export async function downloadTiles(tiles: TileRef[], onProgress: (p: DownloadPr
   let last = 0;
   const worker = async () => {
     while (i < tiles.length && !signal?.aborted) {
-      const url = tileUrl(tiles[i++]);
+      const t = tiles[i++];
+      const url = tileUrl(t);
       try {
         if (await cache.match(url)) p.skipped++;
         else {
           const r = await fetch(url, { mode: 'cors', signal });
-          if (r.ok) await cache.put(url, r);
-          else p.failed++;
+          if (r.ok) {
+            const blob = await r.blob();
+            await cache.put(url, new Response(blob, { headers: { 'content-type': 'image/png' } }));
+            // Utenfor Norge: lagre reservekartet også.
+            if (blob.size < BLANK_MAX_BYTES) {
+              const fu = fallbackUrl(t);
+              if (!(await cache.match(fu))) {
+                const f = await fetch(fu, { signal }).catch(() => null);
+                if (f?.ok) await cache.put(fu, f);
+              }
+            }
+          } else p.failed++;
         }
       } catch {
         if (signal?.aborted) return;

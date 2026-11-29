@@ -243,8 +243,13 @@ export function checkFpl(o: { callsign: string; aircraft: Aircraft; waypoints: W
   if (!o.aircraft.colour) out.push({ level: 'warn', text: 'Farge og merking (A/) mangler i flyprofilen.' });
   if (o.waypoints.length < 2) out.push({ level: 'error', text: 'Ruten må ha avgang og destinasjon.' });
   const minutesAhead = (o.eobt.getTime() - now.getTime()) / 60000;
+  // Innenfor Polaris FIR (norske flyplasser): 30 min. Til/fra utlandet: 60 min (AIP ENR 1.10).
+  const domestic = o.waypoints.length >= 2 && [o.waypoints[0], o.waypoints[o.waypoints.length - 1]].every((w) => w.kind !== 'airport' || /^EN/.test(w.id));
+  const minLead = domestic ? 30 : 60;
   if (minutesAhead < 0) out.push({ level: 'error', text: 'EOBT er passert – velg et senere tidspunkt.' });
-  else if (minutesAhead < 30) out.push({ level: 'warn', text: 'VFR innenfor Polaris FIR: planen skal leveres senest 30 min før avgang (AIP ENR 1.10).' });
+  else if (minutesAhead < minLead)
+    out.push({ level: 'warn', text: domestic ? 'VFR innenfor Polaris FIR: planen skal leveres senest 30 min før avgang (AIP ENR 1.10).' : 'Flyging til/fra utlandet: planen skal leveres senest 60 min før avgang (AIP ENR 1.10).' });
+  if (!domestic) out.push({ level: 'warn', text: 'Utenlands: sjekk tollkrav (Customs/Immigration) og PPR på destinasjonen, og ha redningsvester/flåte over sjø.' });
   if (minutesAhead > 120 * 60) out.push({ level: 'warn', text: 'EOBT er mer enn 120 timer frem i tid.' });
   if (o.persons < 1) out.push({ level: 'error', text: 'Antall personer om bord må være minst 1.' });
   if (o.enduranceMin <= 0) out.push({ level: 'error', text: 'Utholdenhet (E/) mangler – legg inn drivstoff om bord.' });

@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./web-rbs95Id_.js","./index-BF89TEss.js","./index-C_ju30pZ.css"])))=>i.map(i=>d[i]);
+import{a as e,n as t}from"./index-BF89TEss.js";var n=e(`KeepAwake`,{web:()=>t(()=>import(`./web-rbs95Id_.js`).then(e=>new e.KeepAwakeWeb),__vite__mapDeps([0,1,2]),import.meta.url)});export{n as KeepAwake};

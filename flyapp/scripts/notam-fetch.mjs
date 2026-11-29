@@ -15,7 +15,10 @@ const db = JSON.parse(
   ),
 );
 const idents = db.airports.map((a) => a[0]).filter((id) => /^EN[A-Z]{2}$/.test(id));
-const locs = [...new Set(['ENOR', 'ENOB', ...idents])];
+// Norge + nærmeste utland for turer over Nordsjøen: Scottish FIR (EGPX), Shetland og Orknøy,
+// og de skotske flyplassene på vei sørover.
+const ABROAD = ['EGPX', 'EGPB', 'EGET', 'EGPW', 'EGEF', 'EGPA', 'EGPC', 'EGPE', 'EGPD', 'EGPO', 'EKVG'];
+const locs = [...new Set(['ENOR', 'ENOB', ...idents, ...ABROAD])];
 
 async function search(designators, offset) {
   // Samme felt som FAAs eget søkeskjema sender.
